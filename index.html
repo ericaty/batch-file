@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>批量文件生成器</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1e293b;
+      color: white;
+      padding: 16px 32px;
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 700; }
+    header p { color: #94a3b8; font-size: 0.8rem; }
+    header code {
+      font-family: 'Monaco', 'Menlo', monospace;
+      background: #334155;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    main {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      grid-template-rows: auto auto;
+      gap: 16px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .card-template { grid-column: 1; grid-row: 1; }
+    .card-settings { grid-column: 2; grid-row: 1; }
+    .card-data     { grid-column: 1 / -1; grid-row: 2; }
+
+    .card-title {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+      font-size: 0.82rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      resize: vertical;
+      outline: none;
+      line-height: 1.65;
+      color: #1e293b;
+      background: #fafafa;
+    }
+    textarea:focus {
+      border-color: #6366f1;
+      background: white;
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+    }
+    #template { height: 260px; }
+    #data-input { height: 380px; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 9px;
+      min-height: 22px;
+      align-items: center;
+    }
+    .chip {
+      background: #ede9fe;
+      color: #5b21b6;
+      font-size: 0.7rem;
+      font-family: 'Monaco', 'Menlo', monospace;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .chip-none { color: #cbd5e1; font-size: 0.78rem; }
+
+    /* Settings panel */
+    .settings-group { margin-bottom: 16px; }
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 5px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      outline: none;
+      font-family: 'Monaco', 'Menlo', monospace;
+      color: #1e293b;
+      background: #fafafa;
+    }
+    input[type="text"]:focus {
+      border-color: #6366f1;
+      background: white;
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+    }
+    .hint { font-size: 0.7rem; color: #94a3b8; margin-top: 5px; line-height: 1.5; }
+    .hint code { font-family: monospace; background: #f1f5f9; padding: 0 4px; border-radius: 3px; }
+
+    .divider { height: 1px; background: #f1f5f9; margin: 14px 0; }
+
+    .btn-generate {
+      width: 100%;
+      padding: 11px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white;
+      border: none;
+      border-radius: 9px;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      transition: all 0.15s;
+      margin-top: 4px;
+    }
+    .btn-generate:hover { background: linear-gradient(135deg, #4f46e5, #7c3aed); }
+    .btn-generate:disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+
+    .btn-preview {
+      width: 100%;
+      padding: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #f8fafc;
+      color: #6366f1;
+      border: 1px solid #e0e7ff;
+      border-radius: 9px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.15s;
+    }
+    .btn-preview:hover { background: #ede9fe; }
+    .btn-preview:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      display: none;
+      line-height: 1.4;
+    }
+    .status.success { background: #d1fae5; color: #065f46; display: block; }
+    .status.error   { background: #fee2e2; color: #991b1b; display: block; }
+
+    /* Data card */
+    .data-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .data-header-left { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .badge-json { background: #d1fae5; color: #065f46; }
+    .badge-csv  { background: #dbeafe; color: #1e40af; }
+    .badge-err  { background: #fee2e2; color: #991b1b; }
+    .badge-none { background: #f1f5f9; color: #94a3b8; }
+
+    .data-hint {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+    .data-hint code { font-family: monospace; background: #f1f5f9; padding: 0 4px; border-radius: 3px; }
+    .data-hint b { color: #64748b; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 14px;
+      width: 92%;
+      max-width: 720px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.22);
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8fafc;
+    }
+    .modal-title { font-size: 0.82rem; font-weight: 700; color: #374151; }
+    .modal-filename {
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.75rem;
+      color: #6366f1;
+      margin-top: 2px;
+    }
+    .modal-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .modal-nav span { font-size: 0.75rem; color: #94a3b8; }
+    .nav-btn {
+      background: #e2e8f0;
+      border: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #374151;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-btn:hover { background: #cbd5e1; }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; }
+    .close-btn {
+      background: #e2e8f0;
+      border: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: 6px;
+    }
+    .close-btn:hover { background: #cbd5e1; }
+    .modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+    .modal-body pre {
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.75;
+      color: #1e293b;
+      background: #f8fafc;
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    @media (max-width: 800px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto;
+      }
+      .card-template { grid-column: 1; grid-row: 1; }
+      .card-settings { grid-column: 1; grid-row: 2; }
+      .card-data     { grid-column: 1; grid-row: 3; }
+      header { flex-direction: column; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>批量文件生成器</h1>
+  <p>模板使用 <code>{{变量名}}</code> 定义占位符；数据支持 JSON 或 CSV 格式</p>
+</header>
+
+<main>
+  <!-- Template -->
+  <div class="card card-template">
+    <div class="card-title">模板内容</div>
+    <textarea id="template" placeholder="在此输入模板，用 {{变量名}} 定义占位符。
+
+JSON 数据示例：
+  你好，{{name}}！邮箱：{{email}}
+
+CSV 数据示例（用列索引）：
+  你好，{{0}}！邮箱：{{1}}"></textarea>
+    <div class="chips" id="var-chips">
+      <span class="chip-none">模板中暂未检测到变量</span>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="card card-settings">
+    <div class="card-title">输出设置</div>
+
+    <div class="settings-group">
+      <label for="filename-pattern">文件名模板</label>
+      <input type="text" id="filename-pattern" value="output_{{index}}.txt" placeholder="{{name}}_file.txt">
+      <p class="hint">可使用模板变量；<code>{{index}}</code> 为自动行号（从 1 开始）</p>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="btn-generate" id="gen-btn" onclick="generateFiles()">生成并下载</button>
+    <button class="btn-preview" id="prev-btn" onclick="openPreview(0)">预览第一条</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <!-- Data Input -->
+  <div class="card card-data">
+    <div class="data-header">
+      <div class="data-header-left">
+        <div class="card-title" style="margin-bottom:0">变量数据</div>
+        <span class="badge badge-none" id="fmt-badge">未输入</span>
+        <span style="font-size:0.72rem;color:#94a3b8" id="row-info"></span>
+      </div>
+    </div>
+    <textarea id="data-input" placeholder='支持两种格式：
+
+JSON（使用变量名）：
+[
+  {"name": "张三", "email": "zhang@example.com"},
+  {"name": "李四", "email": "li@example.com"}
+]
+
+CSV（使用 {{0}} {{1}} ... 列索引，无需表头）：
+张三,zhang@example.com
+李四,li@example.com'></textarea>
+    <div class="data-hint">
+      <b>JSON</b>：对象数组，键名对应模板中的 <code>{{变量名}}</code>&nbsp;&nbsp;·&nbsp;&nbsp;
+      <b>CSV</b>：每行一条数据，列用 <code>{{0}}</code> <code>{{1}}</code> ... 引用&nbsp;&nbsp;·&nbsp;&nbsp;
+      <code>{{index}}</code> 两种格式均可用（自动行号）
+    </div>
+  </div>
+</main>
+
+<!-- Preview Modal -->
+<div class="modal-overlay" id="modal" onclick="onOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">文件预览</div>
+        <div class="modal-filename" id="modal-filename"></div>
+      </div>
+      <div style="display:flex;align-items:center">
+        <div class="modal-nav">
+          <button class="nav-btn" id="nav-prev" onclick="navigate(-1)">‹</button>
+          <span id="nav-info">1 / 1</span>
+          <button class="nav-btn" id="nav-next" onclick="navigate(1)">›</button>
+        </div>
+        <button class="close-btn" onclick="closeModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <pre id="modal-content"></pre>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+  // ─── Template helpers ────────────────────────────────────────────────────────
+  function detectVars(tpl) {
+    const re = /\{\{(\w+)\}\}/g;
+    const seen = new Set();
+    let m;
+    while ((m = re.exec(tpl)) !== null) {
+      if (m[1] !== 'index') seen.add(m[1]);
+    }
+    return [...seen];
+  }
+
+  function fillTemplate(tpl, data) {
+    return tpl.replace(/\{\{(\w+)\}\}/g, (_, k) =>
+      data[k] !== undefined ? data[k] : `{{${k}}}`
+    );
+  }
+
+  // ─── Data parsing ────────────────────────────────────────────────────────────
+  // Returns { type: 'json'|'csv'|'error'|'empty', rows: [...], error? }
+  // JSON rows: [{key: value, ...}]
+  // CSV rows:  [['col0','col1',...]]
+  function parseData(text) {
+    text = text.trim();
+    if (!text) return { type: 'empty', rows: [] };
+
+    if (text.startsWith('[') || text.startsWith('{')) {
+      try {
+        let parsed = JSON.parse(text);
+        if (!Array.isArray(parsed)) parsed = [parsed];
+        if (parsed.length === 0) return { type: 'json', rows: [] };
+        // normalize: if items are arrays, convert to {0:v, 1:v}
+        const rows = parsed.map(item => {
+          if (Array.isArray(item)) {
+            const obj = {};
+            item.forEach((v, i) => { obj[i] = v; });
+            return obj;
+          }
+          // stringify any nested objects for display
+          const obj = {};
+          for (const k of Object.keys(item)) {
+            obj[k] = typeof item[k] === 'object' ? JSON.stringify(item[k]) : String(item[k]);
+          }
+          return obj;
+        });
+        return { type: 'json', rows };
+      } catch (e) {
+        return { type: 'error', rows: [], error: e.message };
+      }
+    }
+
+    // CSV
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    const rows = lines.map(line => {
+      const cols = parseCSVLine(line);
+      const obj = {};
+      cols.forEach((v, i) => { obj[i] = v; });
+      return obj;
+    });
+    return { type: 'csv', rows };
+  }
+
+  function parseCSVLine(line) {
+    const result = [];
+    let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+        else inQ = !inQ;
+      } else if (ch === ',' && !inQ) {
+        result.push(cur); cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    result.push(cur);
+    return result;
+  }
+
+  // ─── Live data feedback ──────────────────────────────────────────────────────
+  document.getElementById('data-input').addEventListener('input', onDataChange);
+  document.getElementById('template').addEventListener('input', onTemplateChange);
+
+  function onTemplateChange() {
+    const vars = detectVars(document.getElementById('template').value);
+    const el = document.getElementById('var-chips');
+    el.innerHTML = vars.length
+      ? vars.map(v => `<span class="chip">{{${v}}}</span>`).join('')
+      : '<span class="chip-none">模板中暂未检测到变量</span>';
+  }
+
+  function onDataChange() {
+    const text = document.getElementById('data-input').value;
+    const result = parseData(text);
+    const badge = document.getElementById('fmt-badge');
+    const info  = document.getElementById('row-info');
+
+    if (result.type === 'empty') {
+      badge.className = 'badge badge-none';
+      badge.textContent = '未输入';
+      info.textContent = '';
+    } else if (result.type === 'error') {
+      badge.className = 'badge badge-err';
+      badge.textContent = 'JSON 错误';
+      info.textContent = result.error;
+    } else if (result.type === 'json') {
+      badge.className = 'badge badge-json';
+      badge.textContent = 'JSON';
+      info.textContent = `${result.rows.length} 条数据`;
+    } else {
+      badge.className = 'badge badge-csv';
+      badge.textContent = 'CSV';
+      info.textContent = `${result.rows.length} 行`;
+    }
+  }
+
+  // ─── Generate ────────────────────────────────────────────────────────────────
+  async function generateFiles() {
+    const tpl = document.getElementById('template').value.trim();
+    const filenamePat = document.getElementById('filename-pattern').value.trim() || 'output_{{index}}.txt';
+
+    if (!tpl) { showStatus('请先输入模板内容', 'error'); return; }
+
+    const result = parseData(document.getElementById('data-input').value);
+    if (result.type === 'error') { showStatus('数据格式错误：' + result.error, 'error'); return; }
+    if (result.rows.length === 0) { showStatus('请输入至少一条数据', 'error'); return; }
+
+    const btn = document.getElementById('gen-btn');
+    btn.disabled = true;
+    btn.textContent = '生成中…';
+
+    try {
+      // Build file list
+      const files = result.rows.map((row, i) => {
+        const data = { ...row, index: i + 1 };
+        return {
+          name: fillTemplate(filenamePat, data),
+          content: fillTemplate(tpl, data),
+        };
+      });
+
+      // Deduplicate filenames: if multiple rows produce the same name, append _2, _3...
+      const nameCount = {};
+      files.forEach(f => { nameCount[f.name] = (nameCount[f.name] || 0) + 1; });
+      const nameIdx = {};
+      files.forEach(f => {
+        if (nameCount[f.name] > 1) {
+          nameIdx[f.name] = (nameIdx[f.name] || 0) + 1;
+          const dot = f.name.lastIndexOf('.');
+          f.name = dot >= 0
+            ? f.name.slice(0, dot) + '_' + nameIdx[f.name] + f.name.slice(dot)
+            : f.name + '_' + nameIdx[f.name];
+        }
+      });
+
+      if (files.length === 1) {
+        // Single file: download directly
+        downloadText(files[0].content, files[0].name);
+        showStatus(`已下载：${files[0].name}`, 'success');
+      } else {
+        // Multiple files: pack as ZIP
+        if (typeof JSZip === 'undefined') {
+          showStatus('JSZip 未加载，请检查网络连接后刷新', 'error');
+          return;
+        }
+        const zip = new JSZip();
+        files.forEach(f => zip.file(f.name, f.content));
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        downloadBlob(blob, `batch_${Date.now()}.zip`);
+        showStatus(`已打包 ${files.length} 个文件并下载`, 'success');
+      }
+    } catch (err) {
+      showStatus('生成失败：' + err.message, 'error');
+    }
+
+    btn.disabled = false;
+    btn.textContent = '生成并下载';
+  }
+
+  function downloadText(text, name) {
+    downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), name);
+  }
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  function showStatus(msg, type) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.className = `status ${type}`;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.className = 'status'; }, 6000);
+  }
+
+  // ─── Preview modal ────────────────────────────────────────────────────────────
+  let previewIndex = 0;
+  let previewFiles = [];
+
+  function openPreview(idx) {
+    const tpl = document.getElementById('template').value.trim();
+    const filenamePat = document.getElementById('filename-pattern').value.trim() || 'output_{{index}}.txt';
+    const result = parseData(document.getElementById('data-input').value);
+
+    if (!tpl) { showStatus('请先输入模板内容', 'error'); return; }
+    if (result.type === 'error') { showStatus('数据格式错误：' + result.error, 'error'); return; }
+    if (result.rows.length === 0) { showStatus('请先输入数据', 'error'); return; }
+
+    previewFiles = result.rows.map((row, i) => {
+      const data = { ...row, index: i + 1 };
+      return { name: fillTemplate(filenamePat, data), content: fillTemplate(tpl, data) };
+    });
+
+    previewIndex = Math.max(0, Math.min(idx, previewFiles.length - 1));
+    renderPreview();
+    document.getElementById('modal').classList.add('open');
+  }
+
+  function renderPreview() {
+    const f = previewFiles[previewIndex];
+    document.getElementById('modal-filename').textContent = f.name;
+    document.getElementById('modal-content').textContent = f.content;
+    document.getElementById('nav-info').textContent = `${previewIndex + 1} / ${previewFiles.length}`;
+    document.getElementById('nav-prev').disabled = previewIndex === 0;
+    document.getElementById('nav-next').disabled = previewIndex === previewFiles.length - 1;
+  }
+
+  function navigate(dir) {
+    previewIndex = Math.max(0, Math.min(previewIndex + dir, previewFiles.length - 1));
+    renderPreview();
+  }
+
+  function closeModal() { document.getElementById('modal').classList.remove('open'); }
+  function onOverlayClick(e) { if (e.target === document.getElementById('modal')) closeModal(); }
+  document.addEventListener('keydown', e => {
+    if (!document.getElementById('modal').classList.contains('open')) return;
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'ArrowLeft')  navigate(-1);
+    if (e.key === 'ArrowRight') navigate(1);
+  });
+
+  // ─── Init ────────────────────────────────────────────────────────────────────
+  window.addEventListener('load', () => {
+    document.getElementById('template').value =
+`你好，{{name}}！
+
+感谢注册我们的服务，以下是你的账号信息：
+- 用户名：{{username}}
+- 邮箱：{{email}}
+
+祝好，
+团队`;
+
+    document.getElementById('data-input').value =
+`[
+  {"name": "张三", "username": "zhangsan", "email": "zhang@example.com"},
+  {"name": "李四", "username": "lisi",     "email": "li@example.com"},
+  {"name": "Alice","username": "alice",    "email": "alice@example.com"}
+]`;
+
+    onTemplateChange();
+    onDataChange();
+  });
+</script>
+</body>
+</html>
